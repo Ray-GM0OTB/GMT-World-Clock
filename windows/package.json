@@ -1,0 +1,60 @@
+{
+  "name": "gmt-world-clock",
+  "productName": "GMT World Clock",
+  "version": "1.0.0",
+  "description": "GMT clock, world time-zone map, solar data, DX cluster and UK band plan \u2014 by GM0OTB",
+  "author": "GM0OTB",
+  "main": "main.js",
+  "build": {
+    "appId": "uk.gm0otb.gmtworldclock",
+    "productName": "GMT World Clock",
+    "copyright": "GM0OTB",
+    "files": [
+      "main.js",
+      "preload.js",
+      "web/**/*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "afterPack": "./afterPack.js",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "GMT World Clock",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "artifactName": "GMT-World-Clock-Setup-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "resedit": "^2.0.3"
+  },
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --win --x64 --dir",
+    "dist": "electron-builder --win --x64"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ray-GM0OTB/GMT-World-Clock.git"
+  },
+  "license": "MIT"
+}

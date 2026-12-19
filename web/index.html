@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GMT World Clock</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#07101c; --ocean:#0a1626; --land:#1b2b40; --land-hi:#24405f; --border:#2d4766;
+  --ink:#e8eef6; --muted:#8aa0b8; --faint:#5b708a; --accent:#ffb547; --accent2:#5cc8ff;
+  --good:#3ecf8e; --fair:#f2c14e; --poor:#ef6b5b; --closed:#33404f;
+  --card:rgba(8,16,28,.82); --line:rgba(140,170,210,.16);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font:13px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI","Helvetica Neue",Arial,sans-serif;overflow:hidden;
+  -webkit-user-select:none;user-select:none}
+#map{position:fixed;inset:0;display:block;cursor:crosshair}
+.band{fill:transparent}
+.band.alt{fill:rgba(255,255,255,.035)}
+.band:hover{fill:rgba(92,200,255,.10)}
+.band.sel{fill:rgba(255,181,71,.16)}
+.ocean-n{fill:#071a42}
+.img-n{filter:contrast(1.45) brightness(1.05) saturate(1.4);pointer-events:none}
+.img-d{filter:brightness(1.12) saturate(1.1);pointer-events:none}
+.country-n{fill:none;stroke:rgba(130,170,235,.22);stroke-width:.4;pointer-events:none}
+.country-d{fill:none;stroke:rgba(255,255,255,.35);stroke-width:.45;pointer-events:none}
+.light{fill:#ffd88a;fill-opacity:.85;pointer-events:none}
+.mapframe{fill:none;stroke:rgba(140,170,210,.25);stroke-width:1;pointer-events:none}
+.city.lit{fill:#ffe39a;stroke:#5a3b00}
+.graticule{fill:none;stroke:rgba(200,220,245,.14);stroke-width:.5;pointer-events:none}
+.zoneline{stroke:rgba(220,235,255,.25);stroke-width:.6;stroke-dasharray:2 3;pointer-events:none}
+.night{fill:#000510;pointer-events:none}
+.day{fill:#d6e8ff;fill-opacity:.16;pointer-events:none}
+.greyline{fill:#c9bfa8;fill-opacity:.20;pointer-events:none}
+.terminator{fill:none;stroke:#ffe7b0;stroke-opacity:.6;stroke-width:1.2;stroke-dasharray:4 3;pointer-events:none}
+#dn{left:50%;bottom:16px;transform:translateX(-50%);z-index:2;padding:7px 12px;display:flex;gap:14px;font-size:11.5px;color:var(--muted);align-items:center;white-space:nowrap}
+#dn i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.sun{fill:#ffd84d;stroke:#fff3b0;stroke-width:1.5;pointer-events:none}
+.city{fill:var(--accent2);stroke:#04101c;stroke-width:1;cursor:pointer}
+.city.sel{fill:var(--accent);r:5}
+.city:hover{fill:#fff}
+.clabel{fill:#cfe1f3;font-size:10px;pointer-events:none;paint-order:stroke;stroke:#04101c;stroke-width:3px}
+.clabel.sel{fill:var(--accent);font-weight:600}
+.blabel{fill:var(--muted);font-size:10px;text-anchor:middle;pointer-events:none;font-variant-numeric:tabular-nums}
+.blabel.sel{fill:var(--accent);font-weight:700}
+.btime{fill:var(--faint);font-size:9.5px;text-anchor:middle;pointer-events:none;font-variant-numeric:tabular-nums}
+.uk{fill:none;stroke:var(--accent);stroke-width:1.5}
+
+.card{position:fixed;background:var(--card);border:1px solid var(--line);border-radius:12px;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+#side{position:fixed;right:16px;top:16px;bottom:16px;width:420px;display:flex;flex-direction:column;gap:10px;z-index:3}
+#side .card{position:static}
+#clock{padding:12px 16px 10px}
+.label{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+#gmt{font:600 48px/1 "SF Mono",ui-monospace,Menlo,Consolas,"Cascadia Mono",monospace;letter-spacing:-.02em;margin:6px 0 4px;font-variant-numeric:tabular-nums}
+#gmt .s{color:var(--muted);font-size:34px}
+#gmtdate{color:var(--muted);font-size:13px}
+#ukcivil{margin-top:8px;font-size:12px;color:var(--muted)}
+#ukcivil b{color:var(--ink);font-weight:600}
+#sel{padding:10px 16px}
+#selname{font-size:15px;font-weight:600;margin-top:3px}
+#seltime{font:600 26px/1.1 "SF Mono",ui-monospace,Menlo,Consolas,"Cascadia Mono",monospace;margin-top:4px;font-variant-numeric:tabular-nums}
+#selmeta{color:var(--muted);font-size:12px;margin-top:3px}
+#hint{color:var(--faint);font-size:11px;margin-top:6px}
+
+#panel{flex:1;min-height:0;padding:14px 16px;overflow-y:auto;overflow-x:hidden}
+#panel::-webkit-scrollbar{width:6px}#panel::-webkit-scrollbar-thumb{background:rgba(140,170,210,.25);border-radius:3px}
+#panel.hidden{display:none}
+
+#toggle{display:none;padding:9px;font-size:12.5px}
+.hdr{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h2{margin:0;font-size:14px;font-weight:650;letter-spacing:.01em}
+h3{margin:16px 0 7px;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
+button{background:rgba(140,170,210,.12);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:4px 9px;font:inherit;font-size:11.5px;cursor:pointer}
+button:hover{background:rgba(140,170,210,.22)}
+#status{font-size:11px;color:var(--faint);margin-top:3px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tile{background:rgba(140,170,210,.07);border:1px solid var(--line);border-radius:8px;padding:7px 8px}
+.tile .k{font-size:10px;color:var(--muted);letter-spacing:.04em}
+.tile .v{font:600 18px/1.2 "SF Mono",ui-monospace,Menlo,Consolas,"Cascadia Mono",monospace;margin-top:2px;font-variant-numeric:tabular-nums}
+.tile .d{font-size:10px;color:var(--faint);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scales{display:grid;grid-template-columns:84px repeat(3,1fr);gap:4px;font-size:12px;align-items:center}
+.scales div{padding:4px 6px;border-radius:6px}
+.scales .h{color:var(--muted);font-size:10.5px}
+.pill{background:rgba(140,170,210,.08);text-align:center;font-variant-numeric:tabular-nums}
+.pill.warn{background:rgba(242,193,78,.18);color:var(--fair)}
+.pill.bad{background:rgba(239,107,91,.2);color:var(--poor)}
+table{border-collapse:collapse;width:100%}
+.hm{table-layout:fixed}.hm td,.hm th{padding:0;text-align:center}
+.hm th{font-size:9.5px;color:var(--faint);font-weight:500;height:16px;font-variant-numeric:tabular-nums}
+.hm th.b{text-align:left;color:var(--muted);font-size:11px;font-weight:600;width:38px;padding-right:4px}
+.hm td{height:17px}
+.hm td i{display:block;height:13px;margin:1px;border-radius:2px}
+.r0{background:var(--closed)}.r1{background:var(--poor)}.r2{background:var(--fair)}.r3{background:var(--good)}
+.hm tr.sun td i{height:6px;margin:4px 1px}
+.hm td.now i{box-shadow:0 0 0 1px rgba(255,255,255,.75)}
+.legend{display:flex;gap:12px;font-size:11px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.kp{display:flex;align-items:flex-end;gap:3px;height:74px;border-bottom:1px solid var(--line);padding-top:4px}
+.kp div{flex:1;position:relative;border-radius:3px 3px 0 0;min-height:2px}
+.kp div span{position:absolute;top:-14px;left:0;right:0;text-align:center;font-size:9.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.kpx{display:flex;gap:3px;font-size:9.5px;color:var(--faint);margin-top:3px}
+.kpx div{flex:1;text-align:center;font-variant-numeric:tabular-nums}
+.bc{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3px 8px;font-size:12px}
+.bc .h{color:var(--muted);font-size:10.5px}
+.g{color:var(--good)}.f{color:var(--fair)}.p{color:var(--poor)}
+.note{font-size:11px;color:var(--faint);margin-top:6px;line-height:1.45}
+pre{white-space:pre-wrap;font:11px/1.4 "SF Mono",ui-monospace,Menlo,Consolas,"Cascadia Mono",monospace;color:#b8c8da;background:rgba(0,0,0,.25);padding:8px;border-radius:8px;margin:6px 0 0;max-height:260px;overflow:auto;-webkit-user-select:text;user-select:text}
+details summary{cursor:pointer;color:var(--muted);font-size:11.5px;margin-top:12px}
+#tip{position:fixed;pointer-events:none;background:rgba(4,10,18,.92);border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:11.5px;display:none;z-index:9;white-space:nowrap}
+#brand{position:fixed;left:18px;top:7px;display:flex;align-items:center;gap:14px;white-space:nowrap;font:700 14px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;letter-spacing:.06em;color:var(--ink);z-index:2}
+#brand b{color:var(--accent);font-family:"SF Mono",ui-monospace,Menlo,Consolas,"Cascadia Mono",monospace;letter-spacing:.04em}
+#brand>span{color:var(--muted);font-weight:500;letter-spacing:.02em;font-size:12px}
+#locform{position:relative;display:flex;align-items:center;gap:6px;margin-left:10px;font-weight:500;letter-spacing:0}
+#locform label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+#locin{width:240px;background:rgba(140,170,210,.1);border:1px solid var(--line);border-radius:7px;color:var(--ink);font:12.5px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:5px 9px;outline:none;-webkit-user-select:text;user-select:text}
+#locin:focus{border-color:var(--accent2);background:rgba(140,170,210,.16)}
+#locin.bad{border-color:var(--poor)}
+#locsug{display:none;position:absolute;top:30px;left:88px;width:300px;background:#0b1626;border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.5);overflow:hidden;z-index:20}
+#locsug div{padding:6px 10px;font-size:12.5px;font-weight:400;cursor:pointer;display:flex;gap:4px;color:var(--muted)}
+#locsug div b{color:var(--ink);font-weight:600}
+#locsug div span{margin-left:auto;font:11px "SF Mono",ui-monospace,Menlo,Consolas,"Cascadia Mono",monospace;color:#ffd27a}
+#locsug div:hover,#locsug div.on{background:rgba(92,200,255,.12)}
+#locinfo{font-size:12px;font-weight:400;color:var(--muted);letter-spacing:0}
+#locinfo b{color:#ff8f6b;font-weight:600}
+.home-pulse{fill:rgba(255,120,90,.18);stroke:none;pointer-events:none}
+.home-ring{fill:none;stroke:#ff7a5c;stroke-width:2;pointer-events:none}
+.home-dot{fill:#fff;pointer-events:none}
+.home-label{fill:#ffb59f;font-size:11.5px;font-weight:700;paint-order:stroke;stroke:#04101c;stroke-width:3px;pointer-events:none}
+.gcpath{fill:none;stroke:#ff8f6b;stroke-width:1.6;stroke-dasharray:5 3;pointer-events:none}
+#dx{bottom:16px;display:flex;flex-direction:column;padding:10px 12px 6px;z-index:2}
+#dx .hdr{margin-bottom:6px;flex-wrap:wrap}
+#dxstatus{font-size:11px;color:var(--faint)}
+#dxbands{display:flex;gap:4px;flex-wrap:wrap}
+.chip{padding:2px 8px;font-size:11px;border-radius:20px}
+.chip.on{background:var(--accent);color:#1a1100;border-color:var(--accent)}
+#dxwrap{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--line)}
+#dxwrap::-webkit-scrollbar{width:6px}#dxwrap::-webkit-scrollbar-thumb{background:rgba(140,170,210,.25);border-radius:3px}
+.dxt{width:100%;border-collapse:collapse;font-size:12px}
+.dxt th{white-space:nowrap;position:sticky;top:0;background:#0b1626;text-align:left;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:5px 8px}
+.dxt td{padding:3px 8px;border-bottom:1px solid rgba(140,170,210,.08);white-space:nowrap}
+.dxt tr:hover td{background:rgba(92,200,255,.07);cursor:pointer}
+.dxt tr.sel td{background:rgba(255,181,71,.14)}
+.dxt .mono{font-family:"SF Mono",ui-monospace,Menlo,Consolas,"Cascadia Mono",monospace;font-variant-numeric:tabular-nums}
+.dxt .r,.dxt th.r{text-align:right}
+.dxt .call{font-weight:700;color:#fff;font-family:"SF Mono",ui-monospace,Menlo,Consolas,"Cascadia Mono",monospace}
+.dxt .de{color:var(--muted);font-family:"SF Mono",ui-monospace,Menlo,Consolas,"Cascadia Mono",monospace}
+.dxt .cty{color:#cfe1f3;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.dxt .info{color:var(--faint);max-width:260px;overflow:hidden;text-overflow:ellipsis;width:100%}
+.dxt .empty{color:var(--faint);padding:12px 8px}
+.bt{display:inline-block;padding:0 6px;border-radius:4px;background:rgba(92,200,255,.14);color:var(--accent2);font-size:11px}
+.spot{fill:#ff5fd2;stroke:#fff;stroke-width:.8;cursor:pointer}
+.spot.dim{opacity:.18}
+.spot.hi{fill:var(--accent);stroke-width:1.5}
+#bp{bottom:16px;display:flex;flex-direction:column;padding:10px 12px 8px;z-index:2}
+#bp .hdr{margin-bottom:6px}
+#bpsrc{font-size:11px;color:var(--faint)}
+#bprows{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-between;gap:2px;overflow:hidden}
+.bprow{display:flex;align-items:center;gap:6px;flex:1;min-height:12px;max-height:22px;cursor:pointer;border-radius:4px;padding:0 2px}
+.bprow:hover{background:rgba(140,170,210,.08)}
+.bprow.on{background:rgba(255,181,71,.14)}
+.bpb{width:38px;font-size:13px;font-weight:700;color:var(--ink)}
+.bpe{width:54px;font:600 12px "SF Mono",ui-monospace,Menlo,Consolas,"Cascadia Mono",monospace;color:#ffd27a;text-align:right;letter-spacing:-.02em}
+.bpe.r{text-align:left}
+.bar{position:relative;flex:1;height:70%;min-height:9px;background:rgba(140,170,210,.08);border-radius:3px;overflow:visible}
+.bar .seg{position:absolute;top:0;bottom:0;opacity:.85;border-right:1px solid rgba(4,10,18,.7)}
+.bar .seg:hover{opacity:1;filter:brightness(1.25)}
+.bar .ft8{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:#fff;opacity:.85}
+.bar u{position:absolute;top:-4px;width:6px;height:6px;margin-left:-3px;background:#ff5fd2;transform:rotate(45deg);border:1px solid #fff;text-decoration:none}
+#tip .fq{font:700 13px "SF Mono",ui-monospace,Menlo,Consolas,"Cascadia Mono",monospace;color:#ffd27a;margin-right:6px}
+.bpleg{display:flex;gap:10px;flex-wrap:wrap;font-size:10.5px;color:var(--muted);margin-top:6px}
+.bpleg i{display:inline-block;width:10px;height:8px;border-radius:2px;margin-right:4px}
+.seg2{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg2 button{border:0;border-radius:0;padding:2px 9px;font-size:11px;background:transparent}
+.seg2 button.on{background:var(--accent2);color:#04101c;font-weight:600}
+@keyframes selpulse{0%{transform:scale(.5);opacity:.9}100%{transform:scale(1.9);opacity:0}}
+.sel-pulse{fill:none;stroke:#ffb547;stroke-width:2.5;transform-box:fill-box;transform-origin:center;animation:selpulse 1.6s ease-out infinite;pointer-events:none}
+.sel-ring{fill:rgba(255,181,71,.18);stroke:#ffb547;stroke-width:2;pointer-events:none}
+.sel-core{fill:#ffb547;stroke:#fff;stroke-width:1.2;pointer-events:none}
+.sel-call{fill:#fff;font:800 14px "SF Mono",ui-monospace,Menlo,Consolas,"Cascadia Mono",monospace;paint-order:stroke;stroke:#04101c;stroke-width:4px;pointer-events:none}
+.sel-sub{fill:#ffd27a;font-size:11.5px;font-weight:600;paint-order:stroke;stroke:#04101c;stroke-width:3.5px;pointer-events:none}
+</style>
+</head>
+<body>
+<svg id="map"></svg>
+<div id="brand"><b>By GM0OTB</b><span>GMT World Clock</span>
+  <form id="locform" autocomplete="off"><label for="locin">My location</label><input id="locin" placeholder="Town, locator (IO85) or lat, lon" spellcheck="false"><button type="submit">Set</button><div id="locsug"></div></form>
+  <span id="locinfo"></span></div>
+<div id="dx" class="card">
+  <div class="hdr">
+    <div><h2 style="display:inline">DX cluster</h2> <span id="dxstatus">Connecting…</span></div>
+    <div style="display:flex;gap:10px;align-items:center"><div id="dxunit" class="seg2"><button data-u="mi" class="on">Miles</button><button data-u="km">km</button></div><div id="dxbands"></div></div>
+  </div>
+  <div id="dxwrap"><table class="dxt"><thead><tr><th>UTC</th><th class="r">kHz</th><th>Band</th><th>Mode</th><th>DX</th><th>Country</th><th class="r" id="dxdist" title="Click to switch km / miles" style="cursor:pointer">Miles</th><th class="r">Beam</th><th>Spotter</th><th>Comment</th></tr></thead><tbody id="dxbody"></tbody></table></div>
+</div>
+
+
+
+<div id="dn" class="card"><span><i style="background:linear-gradient(90deg,#2d5f9a,#7a8f4a,#c9b083)"></i>Day</span><span><i style="background:linear-gradient(90deg,#4f7fb0,#071a42)"></i>Twilight</span><span><i style="background:#071a42;box-shadow:inset 0 0 0 1px rgba(140,170,210,.35)"></i>Night</span><span><i style="background:#ffd98a;border-radius:50%;width:8px;height:8px;box-shadow:0 0 5px #ffd98a"></i>City lights</span><span><i style="background:#ffd84d;border-radius:50%;width:10px"></i>Sun overhead</span><span><i style="background:#ff5fd2;width:8px;height:8px;transform:rotate(45deg);border:1px solid #fff"></i>DX spot</span><span><i style="border:2px solid #ff7a5c;border-radius:50%;width:10px;height:10px;background:none"></i>My location</span></div>
+
+
+<div id="bp" class="card">
+  <div class="hdr"><div><h2 style="display:inline">UK HF band plan</h2> <span id="bpsrc">RSGB 2026 · hover for details</span></div></div>
+  <div id="bprows"></div>
+  <div class="bpleg"><span><i style="background:#4f8fe8"></i>CW</span><span><i style="background:#a26cf0"></i>Narrowband / data</span><span><i style="background:#3ec58a"></i>All modes</span><span><i style="background:#f2c14e"></i>Beacons</span><span><i style="background:#f08a4b"></i>FM</span><span><i style="background:#6b7787"></i>Satellite / avoid</span><span><i style="background:#fff;width:2px"></i>FT8</span><span><i style="background:#ff5fd2;width:7px;height:7px;transform:rotate(45deg)"></i>Live spot</span></div>
+</div>
+<div id="side">
+<div id="clock" class="card">
+  <div class="label">United Kingdom · Greenwich Mean Time</div>
+  <div id="gmt">--:--<span class="s">:--</span></div>
+  <div id="gmtdate">&nbsp;</div>
+  <div id="ukcivil">&nbsp;</div>
+</div>
+<div id="sel" class="card">
+  <div class="label">Selected time zone</div>
+  <div id="selname">—</div>
+  <div id="seltime">--:--:--</div>
+  <div id="selmeta">&nbsp;</div>
+  <div id="hint">Click a city or anywhere on the map to pick a zone.</div>
+</div>
+<button id="toggle" class="card">Show solar &amp; propagation panel</button>
+<div id="panel" class="card">
+  <div class="hdr">
+    <h2>Solar &amp; HF propagation</h2>
+    <div><button id="refresh">Refresh</button> <button id="hide">Hide</button></div>
+  </div>
+  <div id="status">Loading space-weather data…</div>
+
+  <h3>Solar indices</h3>
+  <div class="tiles" id="tiles"></div>
+
+  <h3>NOAA space-weather scales</h3>
+  <div class="scales" id="scales"></div>
+
+  <h3>Planetary Kp · next 24 h (UTC)</h3>
+  <div class="kp" id="kp"></div>
+  <div class="kpx" id="kpx"></div>
+
+  <h3 id="hmtitle">HF band forecast · next 24 h</h3>
+  <table class="hm" id="hm"></table>
+  <div class="legend">
+    <span><i class="r3"></i>Good</span><span><i class="r2"></i>Fair</span><span><i class="r1"></i>Poor</span><span><i class="r0"></i>Closed</span>
+    <span><i style="background:#ffd84d"></i><span id="sunlbl">Sun up</span></span>
+  </div>
+  <div class="note" id="hmnote">Estimate for ~3000 km paths from the UK, modelled from the solar flux, NOAA's predicted Kp for each 3-hour slot and the sun's angle over London. Sporadic-E isn't modelled, so 10 m and 6 m can open unexpectedly.</div>
+
+  <h3>Current band conditions (N0NBH)</h3>
+  <div class="bc" id="bc"><div class="h">Waiting for data…</div></div>
+
+  <details>
+    <summary>NOAA 3-day forecast (full text)</summary>
+    <pre id="fc">Loading…</pre>
+  </details>
+  <div class="note">Data: NOAA Space Weather Prediction Center; hamqsl.com (N0NBH). Updates every 15 minutes.</div>
+</div>
+
+</div>
+<div id="tip"></div>
+
+<script src="lib/d3-array.min.js"></script>
+<script src="lib/d3-geo.min.js"></script>
+<script src="lib/topojson-client.min.js"></script>
+<script src="lib/world.js"></script>
+<script src="lib/lights.js"></script>
+<script src="lib/places.js"></script>
+<script src="bandplan.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
